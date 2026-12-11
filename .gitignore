@@ -1,0 +1,6 @@
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+
+# Local environment secrets (never commit real secrets)
+.env
