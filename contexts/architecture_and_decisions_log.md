@@ -1,6 +1,6 @@
 # Architecture & Decisions Log
 
-> **Important Scope Rule for AI:** This document is updated incrementally as architectural decisions are finalized. Currently, **Part 1 (Database Architecture) is completed and verified**, while **Part 2 (Backend API)** and **Part 3 (Frontend SPA)** remain `TBD (Pending Discussion)`. Do **not** invent or assume architectural details for Backend or Frontend layers until they are discussed and finalized here.
+> **Important Scope Rule for AI:** This document is updated incrementally as architectural decisions are finalized. Currently, **Part 1 (Database Architecture) is completed and verified**, **Part 2 (Backend API Architecture) is finalized**, and only **Part 3 (Frontend SPA Architecture)** remains `TBD (Pending Discussion)`. Do **not** invent or assume architectural details for Part 3 (Frontend SPA) until they are discussed and finalized here.
 
 ---
 
@@ -90,8 +90,55 @@ Derived directly from domain entities and relationships:
 
 ---
 
-## Part 2: Backend API Architecture
-- **Status:** `TBD (Pending Discussion)` — Do not design or implement until discussed and finalized.
+## Part 2: Backend API Architecture (Finalized)
+
+### 1. Layered Package Layout (`Router → Service → Repository`)
+- `backend/app/main.py`: `create_app(database_url: str | None = None, clock: Callable[[], datetime] | None = None) -> FastAPI` factory configuring `CORSMiddleware`, global domain exception handlers, `GET /api/health`, and lifespan startup (`Base.metadata.create_all` + idempotent Admin seeder).
+- `backend/app/core/`:
+  - `config.py`: Environment-driven settings (`DATABASE_URL`, `JWT_SECRET`, `JWT_ALGORITHM="HS256"`, `JWT_EXPIRE_MINUTES=60`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `CORS_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"`).
+  - `clock.py`: Injectable UTC clock provider (`utc_now()`) and `ensure_utc(dt)` helper so SQLite naive datetimes and PostgreSQL aware datetimes compare safely.
+  - `security.py`: `bcrypt` password hashing/verification (explicitly enforcing `8 <= utf8_bytes <= 72`) and `PyJWT` token creation/verification.
+  - `exceptions.py`: Domain exception hierarchy mapped to uniform `{"detail": "<message>"}` JSON errors (`400`, `401`, `403`, `404`, `409`).
+- `backend/app/schemas/`: Pydantic v2 request/response contracts (`auth.py`, `event.py`, `booking.py`).
+- `backend/app/repositories/`: Pure SQLAlchemy 2.0 data-access layer (`user_repo.py`, `event_repo.py`, `booking_repo.py`).
+- `backend/app/services/`: Domain rules, clock checks, and atomic transactions (`auth_service.py`, `event_service.py`, `booking_service.py`).
+- `backend/app/api/`: FastAPI dependencies (`deps.py`) and thin route handlers (`routes_auth.py`, `routes_events.py`, `routes_bookings.py`).
+
+### 2. Auth, RBAC & Security Rules
+- Use `HTTPBearer(auto_error=False)` and raise `401 Unauthorized` explicitly when the `Authorization` header is missing, malformed, expired, tampered, or references a non-existent user (never `403` for unauthenticated requests).
+- `require_admin` raises `403 Forbidden` for authenticated non-admin users.
+- `POST /api/auth/register`: Trims `name`, normalizes `email` (`strip().lower()`), enforces `8 <= utf8_bytes <= 72` password length, rejects/ignores any client-supplied `role` (`extra="forbid"` + hardcoded `role="user"`), and returns `409 Conflict` on duplicate email.
+- `POST /api/auth/login`: Returns `200 {access_token, token_type: "bearer", user: {id, name, email, role}}` or `401 Unauthorized` on invalid credentials.
+- `GET /api/auth/me`: Authenticated helper returning `{id, name, email, role}` for frontend session restoration.
+- Lifespan startup runs an idempotent Admin seeder creating 1 Admin account from environment variables if absent.
+
+### 3. Money, Normalization & Strict Input Validation
+- API request/response JSON uses decimal rupee fields (`ticket_price`, `unit_price`, `total_price`), converted to/from integer DB `paise` exclusively via `app.db.money.to_minor_units` and `from_minor_units`.
+- Pydantic v2 `Decimal` fields parse JSON numbers (`499.50`) and strings (`"499.50"`) without float drift; a `mode="before"` validator explicitly rejects `bool` before conversion, and `to_minor_units` rejects negative or sub-paise values (`422`).
+- API responses serialize money fields as exact 2-decimal strings (`"499.50"`, `"0.00"`).
+- `tickets` and `seats` use `StrictInt` (`>= 1`), rejecting `bool`, `float`, numeric strings, `0`, and negatives with `422`.
+- `event_code` is trimmed and normalized to uppercase (`strip().upper()`); `name`, `venue`, and `category` are trimmed and must be non-empty.
+
+### 4. Exact Endpoint Contracts & Business Rules
+- **Health:** `GET /api/health` -> `200 {"status": "ok"}`.
+- **Events (JWT required; Admin for mutations):**
+  - `POST /api/events` (Admin) -> `201`; `409` on duplicate `event_code`.
+  - `GET /api/events` -> `200` upcoming events (`event_time > now`, ordered by `event_time ASC`); optional `?include_past=true` for Admin views.
+  - `GET /api/events/search` (registered BEFORE `/api/events/{event_id}`) -> filters across events by `name` (case-insensitive substring), `venue` (case-insensitive substring), `category` (case-insensitive exact), `start_date` (`>=`), `end_date` (`<=`), `min_price` (`>=`), `max_price` (`<=`), plus optional `upcoming_only: bool = False`. Rejects `start_date > end_date` or `min_price > max_price` with `400`, invalid/negative prices with `422`.
+  - `PUT /api/events/{event_id}` (Admin) -> `200`; allows keeping the event's own `event_code`, returns `409` if colliding with another event, `404` if missing. Editing `ticket_price` never alters existing bookings' snapshotted prices.
+  - `DELETE /api/events/{event_id}` (Admin) -> `204`; `404` if missing; `409 Conflict` if any booking (confirmed or cancelled) exists (`ON DELETE RESTRICT`).
+- **Bookings & Seats (JWT required):**
+  - `POST /api/events/{event_id}/book` -> `201` booking snapshot (`id`, `user_id`, `event_id`, `tickets`, `unit_price`, `total_price`, `booked_at`, `status="confirmed"`, plus `event` summary). Rejects `404` missing event, `400` if `ensure_utc(event.event_time) <= now`, `409` if insufficient seats. Executes atomic conditional SQL `UPDATE events SET seats_available = seats_available - :tickets WHERE id = :id AND seats_available >= :tickets` inside the same transaction as inserting the `Booking`.
+  - `POST /api/events/{event_id}/add-seats` (Admin) -> `200` updated event via atomic SQL increment (`seats >= 1`); `404` if missing.
+  - `GET /api/bookings/me` -> `200` list of caller's bookings ordered newest-first, each embedding `event` summary (`id`, `event_code`, `name`, `venue`, `category`, `event_time`).
+  - `POST /api/bookings/{booking_id}/cancel` -> `200` cancelled booking. Only the booking owner may cancel (`403` for other users, including Admins). Rejects `404` missing booking, `400` if `ensure_utc(event.event_time) <= now`, `409` if already cancelled. Executes atomic conditional SQL `UPDATE bookings SET status = 'cancelled' WHERE id = :id AND user_id = :uid AND status = 'confirmed'` and increments `events.seats_available` ONLY when `rowcount == 1`, all within one transaction (preventing double-cancel seat inflation).
+
+### 5. Part 2 Execution Slices (Strict Red → Green → Refactor)
+1. **Slice 2.1:** Dependencies, `core/{config,clock,security,exceptions}`, `main.py` (`/api/health`, CORS, idempotent admin seeder).
+2. **Slice 2.2:** Auth & RBAC (`register`, `login`, `me`, `get_current_user`, `require_admin`).
+3. **Slice 2.3:** Events CRUD & Search (`POST`, `GET`, `GET /search`, `PUT`, `DELETE`).
+4. **Slice 2.4:** Bookings, Add-Seats, My Bookings, Owner-Only Cancel, Price-Snapshot Immutability & Restricted Delete (`409`).
+5. **Slice 2.5:** Multi-Thread Concurrency Tests (Overbooking & Double-Cancel on disk SQLite) + `pytest --cov=app` (`>= 90%`) & `ruff` Gate.
 
 ## Part 3: Frontend SPA Architecture
 - **Status:** `TBD (Pending Discussion)` — Do not design or implement until discussed and finalized.
