@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+
 from app.db.money import from_minor_units, to_minor_units
 
 
