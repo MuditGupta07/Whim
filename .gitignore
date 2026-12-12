@@ -4,3 +4,16 @@ Thumbs.db
 
 # Local environment secrets (never commit real secrets)
 .env
+
+# Python, pytest, ruff, and SQLite
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
