@@ -88,3 +88,10 @@ Every event must have:
   - Raw, unedited AI session exports in a root-level `prompts/` directory (only credentials, personal info, and local file paths may be redacted).
 - **README.md:** Project overview, local setup instructions (backend & frontend), UI screenshots, `My AI Usage`, and test report output.
 - **Standout Extras:** GitHub Actions CI/CD pipeline and live deployed URL.
+
+---
+
+## 4. Implementation Progress Tracker
+- [x] **Part 1 — Database Layer:** Scaffold (`backend/`), exact minor-unit money conversion (`app/db/money.py`), file-backed SQLite engine + `PRAGMA` hooks + session lifecycle (`app/db/database.py`), and `User` / `Event` / `Booking` ORM models with `UNIQUE`/`CHECK`/`ON DELETE RESTRICT` constraints and indexes (`app/db/models.py`), verified via `pytest` and `ruff`.
+- [ ] **Part 2 — Backend REST API & Business Logic:** Startup admin seeding, JWT auth (`register`/`login`), event CRUD + search, and atomic booking/cancellation/add-seats endpoints.
+- [ ] **Part 3 — Frontend SPA & Final Packaging:** React + Tailwind SPA, Vitest behavior tests, GitHub Actions CI, live deployment, screenshots, `README.md`, and raw `prompts/` exports.
