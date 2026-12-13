@@ -22,6 +22,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def register(
     payload: RegisterRequest,
     session: Annotated[Session, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> User:
     """Register a new standard user account."""
     return register_user(
@@ -29,6 +30,7 @@ def register(
         name=payload.name,
         email=payload.email,
         password=payload.password,
+        bcrypt_rounds=settings.bcrypt_rounds,
     )
 
 

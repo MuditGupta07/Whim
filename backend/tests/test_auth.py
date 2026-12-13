@@ -14,7 +14,7 @@ from app.main import create_app
 
 TEST_JWT_SECRET = "test-jwt-secret-with-at-least-32-bytes"
 TEST_ADMIN_EMAIL = "admin@whim.local"
-TEST_ADMIN_PASSWORD = "AdminPassword123!"
+TEST_ADMIN_PASSWORD = "TestAdminPass987!"
 
 
 def _create_test_app(

@@ -17,6 +17,7 @@ def register_user(
     name: str,
     email: str,
     password: str,
+    bcrypt_rounds: int = 12,
 ) -> User:
     """Register a standard user account with normalized email and bcrypt password hash."""
     repo = UserRepository(session)
@@ -29,7 +30,7 @@ def register_user(
     user = repo.create(
         name=normalized_name,
         email=normalized_email,
-        password_hash=hash_password(password),
+        password_hash=hash_password(password, rounds=bcrypt_rounds),
         role="user",
     )
     try:

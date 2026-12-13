@@ -118,7 +118,7 @@ def test_create_app_health_cors_tables_and_idempotent_admin_seeder(
 
     monkeypatch.setenv("ADMIN_NAME", "  Whim Admin  ")
     monkeypatch.setenv("ADMIN_EMAIL", "Admin.User@Whim.Local")
-    monkeypatch.setenv("ADMIN_PASSWORD", "AdminPassword123!")
+    monkeypatch.setenv("ADMIN_PASSWORD", "TestAdminPass987!")
     monkeypatch.setenv("JWT_SECRET", "test-jwt-secret-with-at-least-32-bytes")
     monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 
@@ -147,8 +147,8 @@ def test_create_app_health_cors_tables_and_idempotent_admin_seeder(
             assert admin.name == "Whim Admin"
             assert admin.email == "admin.user@whim.local"
             assert admin.role == "admin"
-            assert admin.password_hash != "AdminPassword123!"
-            assert verify_password("AdminPassword123!", admin.password_hash) is True
+            assert admin.password_hash != "TestAdminPass987!"
+            assert verify_password("TestAdminPass987!", admin.password_hash) is True
     finally:
         engine.dispose()
 
