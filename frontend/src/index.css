@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: #101014;
+    color: #f4f2ed;
+  }
+
+  body {
+    @apply bg-midnight text-cloud font-sans antialiased selection:bg-lime-electric selection:text-midnight;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-tight;
+  }
+
+  /* Subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #101014;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #25252d;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #353540;
+  }
+}
+
+@keyframes whim-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes whim-fade-slide-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@layer utilities {
+  .animate-shimmer {
+    background: linear-gradient(
+      90deg,
+      #18181f 0%,
+      #25252d 50%,
+      #18181f 100%
+    );
+    background-size: 200% 100%;
+    animation: whim-shimmer 1.6s ease-in-out infinite;
+  }
+
+  .animate-fade-slide-up {
+    animation: whim-fade-slide-up 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}

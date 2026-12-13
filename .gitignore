@@ -1,6 +1,7 @@
 # OS & Editor clutter
 .DS_Store
 Thumbs.db
+.vscode/
 
 # Local environment secrets (never commit real secrets)
 .env
@@ -17,3 +18,8 @@ __pycache__/
 *.db-shm
 *.sqlite
 *.sqlite3
+
+# Frontend (Node, Vite, Vitest)
+node_modules/
+dist/
+coverage/
