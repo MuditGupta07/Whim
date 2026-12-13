@@ -3,6 +3,7 @@ import MobileNav from "./components/MobileNav.jsx";
 import Navbar from "./components/Navbar.jsx";
 import { AdminRoute, ProtectedRoute } from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import AdminDashboardPage from "./pages/AdminDashboardPage.jsx";
 import EventsPage from "./pages/EventsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import MyBookingsPage from "./pages/MyBookingsPage.jsx";
@@ -14,17 +15,6 @@ function AppLayout({ children }) {
       <Navbar />
       <main className="pb-24 md:pb-10">{children}</main>
       <MobileNav />
-    </div>
-  );
-}
-
-function PlaceholderView({ title, subtitle }) {
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-      <div className="rounded-2xl border border-graphite bg-surface p-8 text-center animate-fade-slide-up">
-        <h1 className="font-display text-2xl font-bold text-cloud">{title}</h1>
-        <p className="mt-2 text-sm text-cloud/70">{subtitle}</p>
-      </div>
     </div>
   );
 }
@@ -61,10 +51,7 @@ export function App() {
             element={
               <AdminRoute>
                 <AppLayout>
-                  <PlaceholderView
-                    title="Admin Studio"
-                    subtitle="Event management studio will be built in Slice 3.4."
-                  />
+                  <AdminDashboardPage />
                 </AppLayout>
               </AdminRoute>
             }

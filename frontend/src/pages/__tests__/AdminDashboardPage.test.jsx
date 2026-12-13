@@ -122,9 +122,9 @@ describe("AdminDashboardPage", () => {
 
     expect(screen.getByText("JAZZ-01")).toBeInTheDocument();
     expect(screen.getByText("₹499.50")).toBeInTheDocument();
-    expect(screen.getByText(/Upcoming/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sold Out/i)).toBeInTheDocument();
-    expect(screen.getByText(/Past|Ended/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Upcoming$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Sold Out$/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Past$|^Ended$/i)).toBeInTheDocument();
 
     expect(
       fetchMock.mock.calls.some(([url]) =>
