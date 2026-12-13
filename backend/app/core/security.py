@@ -9,9 +9,10 @@ from app.core.clock import ensure_utc, utc_now
 
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_BYTES = 72
+DEFAULT_BCRYPT_ROUNDS = 12
 
 
-def hash_password(plain_password: str) -> str:
+def hash_password(plain_password: str, rounds: int = DEFAULT_BCRYPT_ROUNDS) -> str:
     """Hash a plain-text password with bcrypt after enforcing length/byte bounds."""
     if not isinstance(plain_password, str):
         raise TypeError("Password must be a string")
@@ -21,7 +22,7 @@ def hash_password(plain_password: str) -> str:
     if len(password_bytes) > MAX_PASSWORD_BYTES:
         raise ValueError(f"Password must not exceed {MAX_PASSWORD_BYTES} UTF-8 bytes")
 
-    hashed = bcrypt.hashpw(password_bytes, bcrypt.gensalt())
+    hashed = bcrypt.hashpw(password_bytes, bcrypt.gensalt(rounds=rounds))
     return hashed.decode("utf-8")
 
 

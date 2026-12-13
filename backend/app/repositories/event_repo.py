@@ -7,6 +7,10 @@ from app.core.clock import ensure_utc
 from app.db.models import Event
 
 
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class EventRepository:
     """SQLAlchemy repository for Event queries and mutations."""
 
@@ -42,9 +46,11 @@ class EventRepository:
         stmt = select(Event)
 
         if name is not None and name.strip():
-            stmt = stmt.where(Event.name.ilike(f"%{name.strip()}%"))
+            escaped_name = _escape_like(name.strip())
+            stmt = stmt.where(Event.name.ilike(f"%{escaped_name}%", escape="\\"))
         if venue is not None and venue.strip():
-            stmt = stmt.where(Event.venue.ilike(f"%{venue.strip()}%"))
+            escaped_venue = _escape_like(venue.strip())
+            stmt = stmt.where(Event.venue.ilike(f"%{escaped_venue}%", escape="\\"))
         if category is not None and category.strip():
             stmt = stmt.where(func.lower(Event.category) == category.strip().lower())
         if start_date is not None:

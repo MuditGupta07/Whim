@@ -98,7 +98,6 @@ def update_event(session: Session, event_id: int, payload: EventUpdate) -> Event
     event.category = payload.category
     event.event_time = payload.event_time
     event.ticket_price_paise = to_minor_units(payload.ticket_price)
-    event.seats_available = payload.seats_available
 
     try:
         session.commit()

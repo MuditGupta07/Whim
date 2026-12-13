@@ -6,6 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.routes_auth import router as auth_router
@@ -29,11 +30,14 @@ def _seed_admin_if_absent(session_factory: sessionmaker[Session], settings: Sett
         admin = User(
             name=settings.admin_name,
             email=settings.admin_email,
-            password_hash=hash_password(settings.admin_password),
+            password_hash=hash_password(settings.admin_password, rounds=settings.bcrypt_rounds),
             role="admin",
         )
         session.add(admin)
-        session.commit()
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
 
 
 def create_app(
@@ -63,7 +67,7 @@ def create_app(
     fastapi_app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
@@ -81,6 +85,3 @@ def create_app(
     fastapi_app.include_router(bookings_router)
 
     return fastapi_app
-
-
-app = create_app()
