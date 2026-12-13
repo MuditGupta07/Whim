@@ -2,6 +2,10 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+from jwt import PyJWTError
+from sqlalchemy import inspect, select
+
 from app.core.clock import ensure_utc, utc_now
 from app.core.security import (
     create_access_token,
@@ -9,13 +13,9 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
-from app.main import create_app
-from fastapi.testclient import TestClient
-from jwt import PyJWTError
-from sqlalchemy import inspect, select
-
 from app.db.database import create_db_engine, create_session_factory
 from app.db.models import User
+from app.main import create_app
 
 
 def test_hash_password_returns_salted_bcrypt_hash() -> None:

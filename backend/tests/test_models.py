@@ -3,12 +3,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
-from app.db.models import Booking, Event, User
 from sqlalchemy import Engine, inspect
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db.database import Base, create_db_engine, create_session_factory
+from app.db.models import Booking, Event, User
 
 
 @pytest.fixture

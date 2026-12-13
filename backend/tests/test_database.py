@@ -1,9 +1,10 @@
 from pathlib import Path
 
 import pytest
-from app.db.database import Base, create_db_engine, create_session_factory, get_db
 from sqlalchemy import MetaData, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.db.database import Base, create_db_engine, create_session_factory, get_db
 
 
 def test_base_is_declarative_base_with_metadata() -> None:

@@ -3,10 +3,10 @@ from pathlib import Path
 from typing import Annotated
 
 import pytest
-from app.api.deps import require_admin
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
+from app.api.deps import require_admin
 from app.core.clock import utc_now
 from app.core.security import create_access_token
 from app.db.models import User
