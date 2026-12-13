@@ -8,10 +8,13 @@ from app.core.exceptions import (
     ConflictError,
     ForbiddenError,
     NotFoundError,
+    UnprocessableEntityError,
 )
 from app.db.models import Booking
 from app.repositories.booking_repo import BookingRepository
 from app.repositories.event_repo import EventRepository
+
+MAX_INT32 = 2_147_483_647
 
 
 def book_tickets(
@@ -36,6 +39,8 @@ def book_tickets(
 
     unit_price_paise = event.ticket_price_paise
     total_price_paise = unit_price_paise * tickets
+    if total_price_paise > MAX_INT32:
+        raise UnprocessableEntityError("Total booking price exceeds maximum supported amount")
     # Release read snapshot before the conditional UPDATE so SQLite WAL serializes writes cleanly.
     session.rollback()
 

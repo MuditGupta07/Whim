@@ -28,3 +28,7 @@ class NotFoundError(AppError):
 
 class ConflictError(AppError):
     status_code = 409
+
+
+class UnprocessableEntityError(AppError):
+    status_code = 422
