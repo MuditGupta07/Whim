@@ -438,7 +438,6 @@ def test_update_event_self_code_collision_missing_and_rbac(
             "category": "theatre",
             "event_time": (FIXED_NOW + timedelta(days=10)).isoformat(),
             "ticket_price": "799.25",
-            "seats_available": 80,
         }
 
         assert client.put(f"/api/events/{first['id']}", json=update_payload).status_code == 401
@@ -463,7 +462,7 @@ def test_update_event_self_code_collision_missing_and_rbac(
         assert updated["venue"] == "Updated Venue"
         assert updated["category"] == "theatre"
         assert updated["ticket_price"] == "799.25"
-        assert updated["seats_available"] == 80
+        assert updated["seats_available"] == 50
 
         colliding_update = client.put(
             f"/api/events/{first['id']}",
@@ -518,3 +517,146 @@ def test_delete_event_unbooked_missing_and_rbac(
         )
         assert remaining.status_code == 200
         assert all(item["id"] != event_id for item in remaining.json())
+
+
+def test_update_event_preserves_seats_and_rejects_seats_available_in_body(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _create_test_app(tmp_path, monkeypatch, "update_preserves_seats.db")
+    with TestClient(app) as client:
+        admin_token, user_token = _login_admin_and_user(client)
+        created = _create_event(
+            client,
+            admin_token,
+            event_code="KEEP-SEATS",
+            seats_available=10,
+            ticket_price="200.00",
+        )
+
+        book_resp = client.post(
+            f"/api/events/{created['id']}/book",
+            json={"tickets": 3},
+            headers=_auth_headers(user_token),
+        )
+        assert book_resp.status_code == 201
+
+        update_resp = client.put(
+            f"/api/events/{created['id']}",
+            json={
+                "event_code": "KEEP-SEATS",
+                "name": "Renamed Event",
+                "venue": "New Venue",
+                "category": created["category"],
+                "event_time": created["event_time"],
+                "ticket_price": "350.00",
+            },
+            headers=_auth_headers(admin_token),
+        )
+        assert update_resp.status_code == 200
+        updated = update_resp.json()
+        assert updated["name"] == "Renamed Event"
+        assert updated["venue"] == "New Venue"
+        assert updated["ticket_price"] == "350.00"
+        assert updated["seats_available"] == 7
+
+        forbidden_seats = client.put(
+            f"/api/events/{created['id']}",
+            json={
+                "event_code": "KEEP-SEATS",
+                "name": "Overwrite Attempt",
+                "venue": "New Venue",
+                "category": created["category"],
+                "event_time": created["event_time"],
+                "ticket_price": "350.00",
+                "seats_available": 10,
+            },
+            headers=_auth_headers(admin_token),
+        )
+        assert forbidden_seats.status_code == 422
+
+
+def test_search_events_escapes_sql_like_wildcards(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = _create_test_app(tmp_path, monkeypatch, "search_wildcards.db")
+    with TestClient(app) as client:
+        admin_token, user_token = _login_admin_and_user(client)
+        _create_event(
+            client,
+            admin_token,
+            event_code="PCT-MATCH",
+            name="50% Off Night",
+            venue="Main Hall",
+        )
+        _create_event(
+            client,
+            admin_token,
+            event_code="PCT-NO",
+            name="500 Off Night",
+            venue="Main Hall",
+        )
+        _create_event(
+            client,
+            admin_token,
+            event_code="UND-MATCH",
+            name="Indie Show",
+            venue="Hall_1",
+        )
+        _create_event(
+            client,
+            admin_token,
+            event_code="UND-NO",
+            name="Indie Show 2",
+            venue="Hallx1",
+        )
+
+        headers = _auth_headers(user_token)
+        pct_resp = client.get(
+            "/api/events/search",
+            params={"name": "50% Off"},
+            headers=headers,
+        )
+        assert pct_resp.status_code == 200
+        assert [e["event_code"] for e in pct_resp.json()] == ["PCT-MATCH"]
+
+        und_resp = client.get(
+            "/api/events/search",
+            params={"venue": "Hall_1"},
+            headers=headers,
+        )
+        assert und_resp.status_code == 200
+        assert [e["event_code"] for e in und_resp.json()] == ["UND-MATCH"]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"ticket_price": "99999999999999999999.00"},
+        {"seats_available": 2**40},
+    ],
+)
+def test_create_event_rejects_oversized_price_and_seats_with_422(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    overrides: dict[str, Any],
+) -> None:
+    app = _create_test_app(tmp_path, monkeypatch, "create_oversized.db")
+    with TestClient(app) as client:
+        admin_token, _ = _login_admin_and_user(client)
+        payload: dict[str, Any] = {
+            "event_code": "BIG-01",
+            "name": "Oversized Event",
+            "venue": "Main Hall",
+            "category": "concert",
+            "event_time": (FIXED_NOW + timedelta(days=2)).isoformat(),
+            "ticket_price": "100.00",
+            "seats_available": 10,
+        }
+        payload.update(overrides)
+
+        resp = client.post(
+            "/api/events",
+            json=payload,
+            headers=_auth_headers(admin_token),
+        )
+        assert resp.status_code == 422

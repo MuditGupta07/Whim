@@ -301,7 +301,6 @@ def test_booking_price_snapshot_is_immutable_after_event_price_update(
                 "category": event["category"],
                 "event_time": event["event_time"],
                 "ticket_price": "750.00",
-                "seats_available": 8,
             },
             headers=_auth_headers(admin_token),
         )
@@ -573,3 +572,27 @@ def test_delete_event_restricted_when_confirmed_or_cancelled_bookings_exist(
         )
         assert events_resp.status_code == 200
         assert any(e["id"] == event["id"] for e in events_resp.json())
+
+
+def test_book_and_add_seats_reject_oversized_counts_with_422(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, _ = _create_test_app(tmp_path, monkeypatch, "oversized_counts.db")
+    with TestClient(app) as client:
+        admin_token = _login_admin(client)
+        _, user_token = _register_and_login(client, name="Alice", email="alice@example.com")
+        event = _create_event(client, admin_token, event_code="OVR-01", seats_available=10)
+
+        oversized_book = client.post(
+            f"/api/events/{event['id']}/book",
+            json={"tickets": 2**40},
+            headers=_auth_headers(user_token),
+        )
+        assert oversized_book.status_code == 422
+
+        oversized_add = client.post(
+            f"/api/events/{event['id']}/add-seats",
+            json={"seats": 2**40},
+            headers=_auth_headers(admin_token),
+        )
+        assert oversized_add.status_code == 422

@@ -7,6 +7,7 @@ from jwt import PyJWTError
 from sqlalchemy import inspect, select
 
 from app.core.clock import ensure_utc, utc_now
+from app.core.config import load_settings
 from app.core.security import (
     create_access_token,
     decode_access_token,
@@ -150,3 +151,36 @@ def test_create_app_health_cors_tables_and_idempotent_admin_seeder(
             assert verify_password("AdminPassword123!", admin.password_hash) is True
     finally:
         engine.dispose()
+
+
+def test_load_settings_rejects_missing_or_placeholder_secrets_and_bad_algorithm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    valid_secret = "a-strong-unique-jwt-secret-value-1234"
+    valid_admin_password = "StrongUniqueAdminPass987!"
+
+    monkeypatch.setenv("JWT_ALGORITHM", "HS256")
+    monkeypatch.setenv("ADMIN_PASSWORD", valid_admin_password)
+
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    with pytest.raises(ValueError):
+        load_settings()
+
+    monkeypatch.setenv("JWT_SECRET", "change-me-in-production-use-32-plus-bytes")
+    with pytest.raises(ValueError):
+        load_settings()
+
+    monkeypatch.setenv("JWT_SECRET", valid_secret)
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    with pytest.raises(ValueError):
+        load_settings()
+
+    monkeypatch.setenv("ADMIN_PASSWORD", "AdminPassword123!")
+    with pytest.raises(ValueError):
+        load_settings()
+
+    monkeypatch.setenv("ADMIN_PASSWORD", valid_admin_password)
+    for bad_alg in ("none", "RS256"):
+        monkeypatch.setenv("JWT_ALGORITHM", bad_alg)
+        with pytest.raises(ValueError):
+            load_settings()

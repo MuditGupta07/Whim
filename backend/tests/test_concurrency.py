@@ -228,3 +228,63 @@ def test_concurrent_double_cancel_no_seat_inflation(
     bookings = _fetch_event_bookings(db_url, event["id"])
     assert len(bookings) == 1
     assert bookings[0].status == "cancelled"
+
+
+def test_concurrent_duplicate_email_registration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, _ = _create_test_app(tmp_path, monkeypatch, "concurrent_register.db")
+    with TestClient(app) as client:
+        barrier = Barrier(5, timeout=10)
+
+        def attempt_register(idx: int) -> int:
+            barrier.wait()
+            resp = client.post(
+                "/api/auth/register",
+                json={
+                    "name": f"Alice {idx}",
+                    "email": "race@example.com" if idx % 2 == 0 else "RACE@example.com",
+                    "password": "Password123!",
+                },
+            )
+            return resp.status_code
+
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            status_codes = list(executor.map(attempt_register, range(5)))
+
+        assert 500 not in status_codes
+        assert status_codes.count(201) == 1
+        assert status_codes.count(409) == 4
+
+
+def test_concurrent_duplicate_event_code_creation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, _ = _create_test_app(tmp_path, monkeypatch, "concurrent_event_create.db")
+    with TestClient(app) as client:
+        admin_token = _login_admin(client)
+        barrier = Barrier(5, timeout=10)
+
+        def attempt_create(idx: int) -> int:
+            barrier.wait()
+            resp = client.post(
+                "/api/events",
+                json={
+                    "event_code": "race-dup" if idx % 2 == 0 else "RACE-DUP",
+                    "name": f"Event {idx}",
+                    "venue": "Main Hall",
+                    "category": "concert",
+                    "event_time": (FIXED_NOW + timedelta(days=2)).isoformat(),
+                    "ticket_price": "250.00",
+                    "seats_available": 20,
+                },
+                headers=_auth_headers(admin_token),
+            )
+            return resp.status_code
+
+        with ThreadPoolExecutor(max_workers=5) as executor:
+            status_codes = list(executor.map(attempt_create, range(5)))
+
+        assert 500 not in status_codes
+        assert status_codes.count(201) == 1
+        assert status_codes.count(409) == 4
