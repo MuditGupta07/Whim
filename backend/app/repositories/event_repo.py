@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.clock import ensure_utc
@@ -86,3 +86,21 @@ class EventRepository:
 
     def delete(self, event: Event) -> None:
         self._session.delete(event)
+
+    def atomic_decrement_seats(self, event_id: int, tickets: int) -> int:
+        stmt = (
+            update(Event)
+            .where(Event.id == event_id, Event.seats_available >= tickets)
+            .values(seats_available=Event.seats_available - tickets)
+        )
+        result = self._session.execute(stmt)
+        return int(result.rowcount or 0)
+
+    def atomic_increment_seats(self, event_id: int, seats: int) -> int:
+        stmt = (
+            update(Event)
+            .where(Event.id == event_id)
+            .values(seats_available=Event.seats_available + seats)
+        )
+        result = self._session.execute(stmt)
+        return int(result.rowcount or 0)

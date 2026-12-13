@@ -123,3 +123,19 @@ def delete_event(session: Session, event_id: int) -> None:
     except IntegrityError as exc:
         session.rollback()
         raise ConflictError("Cannot delete event with existing bookings") from exc
+
+
+def add_seats(session: Session, event_id: int, seats: int) -> Event:
+    """Atomically add seats to an event and return the updated event."""
+    repo = EventRepository(session)
+    updated = repo.atomic_increment_seats(event_id, seats)
+    if updated == 0:
+        session.rollback()
+        raise NotFoundError("Event not found")
+
+    session.commit()
+    session.expire_all()
+    event = repo.get_by_id(event_id)
+    if event is None:
+        raise NotFoundError("Event not found")
+    return event
