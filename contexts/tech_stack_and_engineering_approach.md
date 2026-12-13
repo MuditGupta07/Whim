@@ -5,28 +5,25 @@
 | Layer | Technology | Rationale & Trade-offs |
 | :--- | :--- | :--- |
 | **Backend Framework** | **Python + FastAPI** | Native Pydantic v2 validation, automatic OpenAPI/Swagger docs (`/docs`), and built-in Dependency Injection (`Depends`) that supports SOLID principles and clean TDD mocking. |
-| **ORM / Data Access** | **SQLAlchemy 2.0 (Sync)** | Parameterized SQL (SQLi-safe), clean Repository abstraction, and seamless portability between SQLite (local) and PostgreSQL (production). Sync `def` routes + sync SQLAlchemy avoid async SQLite/greenlet pitfalls. |
-| **Database (Local & Tests)** | **SQLite (File-backed)** | Zero setup friction for reviewers cloning the repo and ultra-fast local TDD runs. Never uses `:memory:`. |
-| **Database (Live Deploy)** | **PostgreSQL** (via `DATABASE_URL`) | Persistent cloud storage on free-tier hosts (e.g., Neon/Render) where local container filesystems are ephemeral. Zero code duplication—SQLAlchemy translates queries automatically. |
+| **ORM / Data Access** | **SQLAlchemy 2.0 (Sync)** | Parameterized SQL (SQLi-safe), clean Repository abstraction, and seamless portability between SQLite and PostgreSQL. Sync `def` routes + sync SQLAlchemy avoid async SQLite/greenlet pitfalls. |
+| **Database (Local, Tests & Live Demo)** | **SQLite (File-backed)** | Zero setup friction for reviewers cloning the repo, ultra-fast local TDD runs, and 100% dialect parity with the verified 125-test suite on Render. Never uses `:memory:`. *(Note: Render Free Tier disk is ephemeral across container restarts; SQLAlchemy supports swapping to managed PostgreSQL via `DATABASE_URL` + `psycopg[binary]`.)* |
 | **Authentication** | **PyJWT** + **`bcrypt`** | Actively maintained and compatible with modern Python 3.12+. Avoids deprecated/unmaintained `passlib` and `python-jose`. Configurable `BCRYPT_ROUNDS` (12 prod / 4 tests). |
-| **Backend Testing & Lint** | **`pytest` + `pytest-cov` + `httpx2` + `ruff`** | Fast Red-Green-Refactor feedback loop (`~7.5s` full suite), coverage reporting for `README.md`, zero-warning Starlette `TestClient` (`httpx2`), and CI-portable `ruff` lint checks (`known-first-party = ["app"]`). Split pinned `requirements.txt` (runtime) and `requirements-dev.txt` (test/lint). |
+| **Backend Testing & Lint** | **`pytest` + `pytest-cov` + `httpx2` + `ruff`** | Fast Red-Green-Refactor feedback loop (`~7.5s` full suite, `125` tests, `97%` coverage), zero-warning Starlette `TestClient` (`httpx2`), and CI-portable `ruff` lint checks (`known-first-party = ["app"]`). Split pinned `requirements.txt` (runtime) and `requirements-dev.txt` (test/lint). |
 | **Frontend Framework** | **React (JavaScript) + Vite + Tailwind CSS + `lucide-react`** | Meets the SPA + Tailwind + React spec with the **AFTERHOURS — Electric Playground** design system (`Space Grotesk` + `Inter`). JavaScript chosen over TypeScript for velocity under the deadline while keeping modules clean and testable. |
 | **Frontend Routing & State** | **`react-router-dom` + React Context** | Pragmatic state management (`AuthContext` + local component state) without over-engineering Redux for 5 views. |
-| **Frontend Testing** | **Vitest + React Testing Library + jsdom** | Native to Vite; tests real user behavior (disabled states, role-gated admin UI, search/filter, `409` conflict recovery). |
-| **CI/CD** | **GitHub Actions** | Runs `ruff`, `pytest --cov`, `eslint`, `vitest`, and `vite build` on every push. |
+| **Frontend Testing** | **Vitest + React Testing Library + jsdom + ESLint** | Native to Vite; tests real user behavior across 12 suites (`68` tests: disabled states, role-gated admin UI, debounced search/filter, integer-paise subtotals, `409` conflict recovery). |
+| **CI/CD & Hosting** | **GitHub Actions + Render + Vercel** | Parallel Ubuntu CI jobs (`ruff`, `pytest`, `eslint`, `vitest`, `vite build`) on every push; live backend on Render (`https://whim-api.onrender.com`) and SPA on Vercel (`https://whim-gules.vercel.app`) with `frontend/vercel.json` SPA rewrites. |
 
 ---
 
-## 2. Build Order (3-Part Incremental Approach)
-
-We are building this project strictly in **three sequential parts** so each layer is solid and understood before moving to the next:
+## 2. Build Order (3-Part Incremental Approach — All Complete)
 
 1. **Part 1 — Database Layer (Completed & Verified):**
    - Backend package scaffold (`backend/`), `pyproject.toml` (`pytest` + `ruff`), exact minor-unit `Decimal` ↔ `int` conversion (`app/db/money.py`), file-backed SQLite engine + `PRAGMA` hooks + session lifecycle (`app/db/database.py`), and `User` / `Event` / `Booking` ORM models (`app/db/models.py`) verified across `tests/test_money.py`, `tests/test_database.py`, and `tests/test_models.py`.
 2. **Part 2 — Backend API & Business Logic (Completed & Verified):**
    - Layered **Router → Service → Repository** architecture built slice-by-slice and hardened via live audit (Startup Admin Seeder & Fail-Fast Config → JWT Auth & RBAC → Events CRUD & Escaped Search → Atomic Bookings, Cancellations, Add-Seats & Overflow Guards → Multi-Thread Concurrency & Coverage Gate).
-3. **Part 3 — Frontend SPA & Packaging (Current Phase):**
-   - **AFTERHOURS — Electric Playground** React + Tailwind SPA wired to the verified backend API (4 TDD slices), Vitest + RTL behavior tests, GitHub Actions CI/CD workflow, live deployment, screenshots, `README.md`, and raw `prompts/` exports.
+3. **Part 3 — Frontend SPA, CI & Live Deployment (Completed & Verified):**
+   - **AFTERHOURS — Electric Playground** React + Tailwind SPA wired to the verified backend API (4 TDD slices, `68` Vitest/RTL tests), GitHub Actions CI/CD workflow (`.github/workflows/ci.yml`), and live deployment on Vercel + Render.
 
 ---
 

@@ -1,6 +1,6 @@
 # Architecture & Decisions Log
 
-> **Important Scope Rule for AI:** **Part 1 (Database Architecture)** and **Part 2 (Backend API Architecture)** are **Completed & Verified**. **Part 3 (Frontend SPA Architecture)** is **Finalized** below. Strictly follow these contracts during implementation.
+> **Project Status:** **Part 1 (Database Architecture)**, **Part 2 (Backend API Architecture)**, and **Part 3 (Frontend SPA, CI & Live Deployment)** are **Completed & Verified**.
 
 ---
 
@@ -65,7 +65,7 @@ Derived directly from domain entities and relationships:
 1. **Money Storage (`int` Minor Units + `Decimal` Conversion):** All prices stored as integer `paise`; API boundary uses exact `Decimal` strings via `app.db.money`.
 2. **Indexing Strategy:** Automatic indexes on PKs/`email`/`event_code`; explicit indexes on `events.event_time`, `events.category`, `events.ticket_price_paise`, `bookings.user_id`, `bookings.event_id`.
 3. **SQLite Engine Hooks:** Dialect-guarded `PRAGMA foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`; PostgreSQL uses `pool_pre_ping=True`.
-4. **No In-Memory Database:** Persistent `sqlite:///./whim.db` locally; isolated `tmp_path` disk files in tests with `engine.dispose()`.
+4. **No In-Memory Database:** Persistent `sqlite:///./whim.db` locally and in the live Render container; isolated `tmp_path` disk files in tests with `engine.dispose()`.
 5. **Transactional Safety:** `ON DELETE RESTRICT` + atomic conditional SQL updates.
 
 ---
@@ -94,7 +94,7 @@ Derived directly from domain entities and relationships:
 
 ---
 
-## Part 3: Frontend SPA Architecture (Finalized — AFTERHOURS: Electric Playground)
+## Part 3: Frontend SPA, CI & Deployment Architecture (Completed & Verified)
 
 ### 1. Visual Identity & Design System
 - **Theme:** **AFTERHOURS — Electric Playground** (Gen Z lifestyle + editorial event discovery, mobile-first, dark foundation with restrained electric accents).
@@ -111,15 +111,16 @@ Derived directly from domain entities and relationships:
 - **Brand Mark:** Crisp inline SVG `WhimLogo` component (Electric Lime orbital `W` + 4-point sparkle + `W | WHIM` lockup) and matching `public/favicon.svg`.
 - **Category Editorial Art System (Zero Broken External Images):** Because the `events` table has no `image_url` column, `EventCard` renders a deterministic dark stage-light gradient + geometric SVG artwork per category (`Music`, `Comedy`, `Arts & Culture`, `Food & Drink`, `Sports`, `Workshops`, plus default fallback) with subtle hover zoom, stacked date pill (`SAT 26 APR`), venue, Electric Lime price (`₹499.50` / `Free`), and live availability badge (`Only X left` in Coral Pop, `Sold Out`, or `Ended`).
 
-### 2. Modular Directory Layout (`frontend/src/`)
+### 2. Implemented Directory Layout (`frontend/`)
 ```text
 frontend/
 ├── index.html                  # Space Grotesk + Inter fonts, favicon.svg, Midnight background
+├── vercel.json                 # SPA fallback rewrite (/(.*) -> /index.html) for client-side routes
 ├── .env.example                # VITE_API_BASE_URL=http://localhost:8000
 └── src/
     ├── lib/
     │   ├── api.js              # Fetch wrapper (VITE_API_BASE_URL, Bearer token, ApiError, 204, AbortSignal)
-    │   ├── format.js           # formatPrice, formatDateParts, formatDateTime, toUtcIso, toLocalDateTimeInput, calcSubtotalPaise, isEventPast
+    │   ├── format.js           # formatPrice, formatEventDateParts, formatDateTime, toUtcIso, toLocalDateTimeInput, calcSubtotalPaise, isEventPast
     │   └── categoryArt.js      # Deterministic category gradients, icons & accent metadata
     ├── context/
     │   └── AuthContext.jsx     # localStorage JWT, /api/auth/me hydration, login/register/logout, isAdmin
@@ -132,31 +133,34 @@ frontend/
     │   ├── SearchFilterBar.jsx # Expandable venue, date range, price range, upcoming_only + inline range validation
     │   ├── EventCard.jsx       # Category art header, date pill, metadata, seats badge, Book button (disabled if past/sold out)
     │   ├── EventSkeleton.jsx   # Graphite shimmer loading placeholder cards
-    │   ├── BookingModal.jsx    # Stepper (1..seats_available), integer-paise subtotal, POST /book, 409 live recovery, animated ticket confirmation
+    │   ├── BookingModal.jsx    # Stepper (1..seats_available), integer-paise subtotal, POST /book, 409 live recovery, ticket confirmation
     │   ├── AdminEventModal.jsx # Create/Edit event modal (UTC <-> datetime-local; omits seats_available on PUT)
     │   └── AddSeatsModal.jsx   # Admin quick add-seats modal (POST /add-seats)
     └── pages/
         ├── LoginPage.jsx
         ├── RegisterPage.jsx
         ├── EventsPage.jsx          # Hero + Search/Filter + EventGrid + BookingModal
-        ├── MyBookingsPage.jsx      # Ticket-stub booking cards with immutable snapshot prices + owner cancel
-        └── AdminDashboardPage.jsx  # Include-past table + Create / Edit / Add Seats / Delete (409-safe)
+        ├── MyBookingsPage.jsx      # Ticket-stub booking cards with immutable snapshot prices + inline owner cancel
+        └── AdminDashboardPage.jsx  # Include-past table + Create / Edit / Add Seats / Inline Delete (409-safe)
 ```
 
 ### 3. Route Map & Navigation Discipline
 - **100% Real-Backend Navigation (Zero Dead Buttons):** No unbacked `For You` or `Saved` tabs.
 - Routes: `/login`, `/register`, `/events` (protected, default post-login), `/bookings` (protected), `/admin` (admin-only), `*` → `/events` (or `/login` when unauthenticated).
 
-### 4. Locked Frontend Engineering & Performance Rules
+### 4. Verified Frontend Engineering & Performance Rules
 1. **UTC ↔ `datetime-local` Conversion:** All Admin form inputs convert via `toUtcIso()` on submit and `toLocalDateTimeInput()` on edit so local timezones (e.g. IST) never shift event times.
 2. **Auth `401` Handling:** `api.js` clears stored auth state and triggers logout **only** when an authenticated request returns `401`—never on `POST /api/auth/login` (which renders an inline credential error).
 3. **Zero Float Drift:** `BookingModal` computes subtotal previews using integer paise (`Math.round(Number(price) * 100) * tickets`) formatted to `₹X.XX`; `MyBookingsPage` renders the backend's immutable `unit_price`/`total_price` strings directly.
 4. **Real-Time Responsiveness:** Search inputs debounce (`300ms`) with `AbortController` to cancel stale requests; category pills fire immediately; `EventsPage` silently refetches on tab `focus`/`visibilitychange` and after booking/cancel; `409` seat conflicts in `BookingModal` show an inline Coral Pop banner and refresh live seat counts automatically.
-5. **Explicit Disabled States & Inline Errors:** Past (`event_time <= now`) and sold-out (`seats_available === 0`) events render disabled **"Ended"** / **"Sold Out"** buttons; cancelled or started bookings hide/disable **"Cancel"**; all `400`/`403`/`409`/`422` errors render inline (zero browser `alert()`).
+5. **Explicit Disabled States & Inline Errors:** Past (`event_time <= now`) and sold-out (`seats_available === 0`) events render disabled **"Ended"** / **"Sold Out"** buttons; cancelled or started bookings hide/disable **"Cancel"**; all `400`/`403`/`409`/`422` errors and delete/cancel confirmations render inline (zero browser `alert()` or `window.confirm()`).
 6. **Admin Edit Contract:** `AdminEventModal` includes `seats_available` on **Create** (`POST`), omits it on **Edit** (`PUT`), and routes seat increases exclusively through `AddSeatsModal` (`POST /add-seats`).
 
-### 5. Part 3 Execution Slices (Strict Red → Green TDD via Vitest + RTL)
-1. **Slice 3.1:** Vite + React + Tailwind (`AFTERHOURS` theme) + Vitest/RTL + ESLint + `.gitignore` (`node_modules/`, `dist/`, `.vscode/`), `WhimLogo`, `lib/api`, `lib/format`, `AuthContext`, `ProtectedRoute`/`AdminRoute`, `LoginPage`, `RegisterPage`.
-2. **Slice 3.2:** `Navbar`, `MobileNav`, `HeroSection`, `SearchFilterBar`, `EventCard`, `EventSkeleton`, `EventsPage` (upcoming listing, debounced multi-filter search, category pills, disabled past/sold-out states, focus-refetch).
-3. **Slice 3.3:** `BookingModal` (exact subtotal, `409` live recovery, animated ticket confirmation) + `MyBookingsPage` (immutable price snapshots, owner-only cancel & conditional Cancel visibility).
-4. **Slice 3.4:** `AdminDashboardPage` (`?include_past=true`), `AdminEventModal` (create/edit without `seats_available` on `PUT`), `AddSeatsModal`, `409` delete handling + `npm run build` & live E2E smoke test against FastAPI.
+### 5. CI/CD & Live Deployment Architecture
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Parallel `ubuntu-latest` jobs on `push`/`pull_request` to `main`:
+  - `backend`: Python setup, pip cache, `requirements-dev.txt`, `ruff check .`, and `pytest` (125 tests).
+  - `frontend`: Node 20, npm cache, `npm ci`, `npm run lint`, `npm test` (68 tests across 12 suites), and `npm run build`.
+- **Live Hosting:**
+  - **Frontend (Vercel):** `https://whim-gules.vercel.app` (Root Directory: `frontend`, `VITE_API_BASE_URL=https://whim-api.onrender.com`, SPA fallback via `frontend/vercel.json`).
+  - **Backend (Render):** `https://whim-api.onrender.com` (Root Directory: `backend`, `uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT`, health check `/api/health`, `CORS_ORIGINS` locked to the Vercel origin + localhost).
+  - **Production Database Note:** Deployed with file-backed SQLite (`sqlite:///./whim.db`) for zero-change parity with the verified 125-test suite. Because Render's free container filesystem is ephemeral, container restarts reset the SQLite file and idempotently re-seed the Admin account from environment variables; migrating to managed PostgreSQL (e.g., Supabase/Neon) requires only adding `psycopg[binary]` and setting `DATABASE_URL`.

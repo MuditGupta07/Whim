@@ -1,6 +1,6 @@
 # Project Journey & Complete Engineering Build Log
 
-> **Purpose of This File:** A chronological, plain-language record of how **Whim** was designed, built, debugged, and verified across all three parts (**Part 1: Database** → **Part 2: Backend API** → **Part 3: Frontend SPA & Packaging**). It preserves every step, architectural decision, issue caught, fix applied, and subtle safeguard so nothing is lost across AI sessions, `README.md` documentation (`My AI Usage`), or technical interviews.
+> **Purpose of This File:** A chronological, plain-language record of how **Whim** was designed, built, debugged, verified, and deployed across all three parts (**Part 1: Database** → **Part 2: Backend API** → **Part 3: Frontend SPA, CI & Deployment**). It preserves every step, architectural decision, issue caught, fix applied, and subtle safeguard for `README.md` (`My AI Usage`) and technical interviews.
 
 ---
 
@@ -9,8 +9,8 @@
 | Part | Scope | Status | Key Deliverables |
 | :--- | :--- | :--- | :--- |
 | **Part 1** | **Database Layer** | **Completed & Verified** | `backend/` scaffold, `money.py`, `database.py`, `models.py`, 3 test suites (`pytest` + `ruff` clean) |
-| **Part 2** | **Backend REST API & Business Logic** | **Completed & Verified** | Layered FastAPI (`Router → Service → Repository`), UTC clock injection, fail-fast config, JWT Auth & RBAC, Events CRUD + escaped Search, Atomic Bookings/Cancel/Add-Seats, Multi-thread Concurrency & 32-bit overflow guards (`97%` coverage, `0` warnings, `ruff` clean) |
-| **Part 3** | **Frontend SPA & Final Packaging** | **Next (In Progress)** | **AFTERHOURS — Electric Playground** React + Vite + Tailwind SPA (4 TDD slices), Vitest + RTL tests, GitHub Actions CI, live deploy, screenshots, `README.md`, `prompts/` |
+| **Part 2** | **Backend REST API & Business Logic** | **Completed & Verified** | Layered FastAPI (`Router → Service → Repository`), UTC clock injection, fail-fast config, JWT Auth & RBAC, Events CRUD + escaped Search, Atomic Bookings/Cancel/Add-Seats, Multi-thread Concurrency & 32-bit overflow guards (`125` tests, `97%` coverage, `0` warnings, `ruff` clean) |
+| **Part 3** | **Frontend SPA, CI & Live Deployment** | **Completed & Verified** | **AFTERHOURS — Electric Playground** React + Vite + Tailwind SPA (4 TDD slices, `68` Vitest/RTL tests across 12 suites, `0` ESLint errors, clean production build), GitHub Actions CI (green), live Render + Vercel deployment |
 
 ---
 
@@ -79,21 +79,37 @@
   5. **Numeric Upper Bounds & Fast Test Runtime:** Capped `ticket_price <= 10_000_000.00` and `seats`/`tickets <= 1_000_000`; added configurable `BCRYPT_ROUNDS` (12 prod / 4 tests via `tests/conftest.py`), cutting full-suite runtime from **51.7s to 7.5s**.
   6. **Dependency Split (`chore(api):`):** Split pinned runtime dependencies (`backend/requirements.txt`) from dev/test dependencies (`backend/requirements-dev.txt`).
   7. **32-Bit Total-Price Overflow Guard (Final Backend RED/GREEN Pair):** Guarded `unit_price_paise * tickets <= 2_147_483_647` in `booking_service.py` (`422`) so large bookings never trigger a PostgreSQL 32-bit `INTEGER` `500` error.
-- **Process Transparency Notes (to include in `README.md`):**
+- **Process Transparency Notes (included in `README.md`):**
   - Part 2 was tested at slice granularity rather than endpoint granularity; concurrency tests in Slice 2.5 were verification tests.
   - Commits `8ba3f20` and `cd7a624` retained Git editor template comments due to `--cleanup=verbatim` with an interactive editor; switched to `-m` paragraphs + `git log -1 --format=%B` verification going forward.
   - Commits `919f6dc`, `3a7dd6e`, and `ba79c79` were temporarily red before `dbfe0ce` wired `bcrypt_rounds` and updated test credentials.
 
 ---
 
-## Part 3: Frontend SPA & Final Packaging — Build Log (In Progress)
+## Part 3: Frontend SPA, CI & Live Deployment — Complete Step-by-Step Record
 
-### Planned Implementation Slices (AFTERHOURS — Electric Playground, Strict Red → Green TDD)
-- [ ] **Slice 3.1 — Frontend Scaffold, AFTERHOURS Theme, Utils, API Client & Auth Flow:** Vite + React + Tailwind + `lucide-react` + Vitest/RTL + ESLint + `.gitignore` (`node_modules/`, `dist/`, `.vscode/`), `WhimLogo` SVG + `favicon.svg`, `lib/api.js`, `lib/format.js`, `AuthContext`, `ProtectedRoute`/`AdminRoute`, `LoginPage`, `RegisterPage`.
-- [ ] **Slice 3.2 — Navigation, Editorial Hero, Search/Filter & Events Discovery:** `Navbar`, `MobileNav`, `HeroSection`, `SearchFilterBar`, `EventCard` (deterministic category art, date pill, disabled past/sold-out states), `EventSkeleton`, `EventsPage` (debounce + `AbortController` + focus-refetch).
-- [ ] **Slice 3.3 — Booking Modal & My Bookings / Cancellation:** `BookingModal` (integer-paise subtotal, `409` live recovery, animated ticket confirmation) + `MyBookingsPage` (immutable price snapshots, owner-only cancel & conditional Cancel visibility).
-- [ ] **Slice 3.4 — Admin Dashboard, Build & Local E2E Smoke Test:** `AdminDashboardPage` (`?include_past=true`), `AdminEventModal` (UTC ↔ `datetime-local`, no `seats_available` on `PUT`), `AddSeatsModal`, `409` delete handling + `npm run build` & live E2E smoke test against FastAPI.
-- [ ] **Final Packaging — CI/CD, Live Deployment, `README.md` & `prompts/`:** GitHub Actions CI (`ruff`, `pytest --cov`, `eslint`, `vitest`, `vite build`), live backend + PostgreSQL + frontend deployment, desktop & mobile screenshots, `README.md` (`## My AI Usage`), and raw unedited transcripts in `prompts/`.
+### Slice 3.1 — Frontend Scaffold, AFTERHOURS Theme, Utils, API Client & Auth Flow
+- **Commits:** Scaffold → RED (`test(ui):`) → GREEN (`feat(ui):`).
+- **What we did:** Initialized Vite + React + Tailwind (`AFTERHOURS` theme tokens, Space Grotesk + Inter fonts) + Vitest/RTL + ESLint; built `WhimLogo` SVG + `favicon.svg`, `lib/api.js` (Bearer token, `ApiError`, `204`, `AbortSignal`, scoped `401` logout), `lib/format.js`, `AuthContext.jsx`, `ProtectedRoute`/`AdminRoute`, `LoginPage.jsx`, and `RegisterPage.jsx`.
 
-### Part 3 Decisions, Issues Caught & Fixes Log
-*(Record each Part 3 UI decision, integration fix, deployment note, and packaging check here as slices complete.)*
+### Slice 3.2 — Navigation, Editorial Hero, Search/Filter & Events Discovery
+- **Commits:** RED (`test(ui):`) → GREEN (`feat(ui):`).
+- **What we did:** Built `Navbar`, `MobileNav`, `HeroSection`, `SearchFilterBar`, `EventCard` (deterministic `categoryArt.js`, stacked date pills, disabled `Sold Out`/`Ended` states), `EventSkeleton`, and `EventsPage` (debounced search with `AbortController`, instant category pills, focus/visibility refetch).
+
+### Slice 3.3 — Booking Modal & My Bookings / Cancellation
+- **Commits:** RED (`test(ui):`) → GREEN (`feat(ui):`).
+- **What we did:** Built `BookingModal` (stepper bounds `1..seats_available`, integer-paise subtotal with zero float drift, `409` stale-seat conflict recovery, `400`/`422` inline alerts, ticket confirmation state) and `MyBookingsPage` (immutable backend price snapshots, inline owner-only cancel without `window.confirm`, hidden cancel on past/cancelled tickets).
+
+### Slice 3.4 — AFTERHOURS Admin Studio (CRUD & Seat Top-Ups)
+- **Commits:** RED (`test(ui):`) → GREEN (`feat(ui):`).
+- **What we did:** Built `AdminEventModal` (Create `POST` vs Edit `PUT` strictly omitting `seats_available`, UTC ↔ `datetime-local` conversion), `AddSeatsModal` (client-side positive-integer guard + `POST /add-seats`), and `AdminDashboardPage` (`GET /api/events?include_past=true`, metric cards, inline delete confirmation with `409` booking-history conflict handling), wired into `App.jsx`.
+- **Issue Caught & Fixed (Slice 3.4B):** During GREEN verification (67/68 passing), `AdminDashboardPage.test.jsx` failed with `Found multiple elements with the text: /Sold Out/i` because the fixture event title `"Sold Out Warehouse Rave"` matched the unanchored regex alongside the `"Sold Out"` status badge. Anchored the status-badge regex assertions (`/^Upcoming$/i`, `/^Sold Out$/i`, `/^Past$|^Ended$/i`) to make the test stricter without modifying production code, bringing the suite to **68/68 passing** across 12 files with `0` ESLint errors and a clean `vite build`.
+
+### Live Local Integration Check, CI/CD & Production Deployment
+- **Local Admin Seeding Debugging:** Verified that idempotent startup seeding skips updating an existing admin row in `backend/whim.db` when `ADMIN_PASSWORD` is changed in `.env`; resetting the local SQLite file cleanly re-seeded credentials.
+- **GitHub Actions CI (`ci:`):** Added `.github/workflows/ci.yml` running parallel `backend` (`ruff` + `pytest`) and `frontend` (`eslint` + `vitest` + `vite build`) jobs on `ubuntu-latest`; confirmed green runs on GitHub.
+- **Vercel SPA Rewrite (`chore(deploy):`):** Added `frontend/vercel.json` (`/(.*) -> /index.html`) so direct navigation and `F5` refreshes on `/events`, `/bookings`, and `/admin` never return `404`.
+- **Live Deployment Verified:**
+  - **Frontend (Vercel):** `https://whim-gules.vercel.app`
+  - **Backend (Render):** `https://whim-api.onrender.com` (health check `/api/health`, Swagger `/docs`, `CORS_ORIGINS` configured for the live Vercel origin).
+  - **Database Decision for Free-Tier Deploy:** Kept file-backed SQLite on Render for zero-change parity with the 125-test suite and documented the ephemeral-disk trade-off vs. managed PostgreSQL (Supabase/Neon) transparently.
