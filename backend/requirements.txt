@@ -1,5 +1,12 @@
 sqlalchemy>=2.0,<3.0
 pydantic>=2.0,<3.0
 python-dotenv>=1.0,<2.0
+fastapi
+uvicorn[standard]
+PyJWT
+bcrypt
+email-validator
+httpx
 pytest>=8.0,<9.0
+pytest-cov
 ruff>=0.8,<1.0
