@@ -93,5 +93,5 @@ Every event must have:
 
 ## 4. Implementation Progress Tracker
 - [x] **Part 1 — Database Layer:** Scaffold (`backend/`), exact minor-unit money conversion (`app/db/money.py`), file-backed SQLite engine + `PRAGMA` hooks + session lifecycle (`app/db/database.py`), and `User` / `Event` / `Booking` ORM models with `UNIQUE`/`CHECK`/`ON DELETE RESTRICT` constraints and indexes (`app/db/models.py`), verified via `pytest` and `ruff`.
-- [ ] **Part 2 — Backend REST API & Business Logic:** Startup admin seeding, JWT auth (`register`/`login`), event CRUD + search, and atomic booking/cancellation/add-seats endpoints.
-- [ ] **Part 3 — Frontend SPA & Final Packaging:** React + Tailwind SPA, Vitest behavior tests, GitHub Actions CI, live deployment, screenshots, `README.md`, and raw `prompts/` exports.
+- [x] **Part 2 — Backend REST API & Business Logic:** Layered FastAPI (`Router → Service → Repository`), fail-fast env config & idempotent Admin seeder, JWT Auth & RBAC (`401`/`403`), Events CRUD & escaped `LIKE` search, atomic Bookings/Add-Seats/Cancel, multi-thread concurrency verification, numeric/32-bit overflow guards, split pinned `requirements.txt` + `requirements-dev.txt` — verified with `pytest --cov=app` (`97%` coverage, `0` warnings) and clean `ruff check .`.
+- [ ] **Part 3 — Frontend SPA & Final Packaging:** React + Vite + Tailwind (**AFTERHOURS — Electric Playground**) SPA, Vitest + RTL behavior tests, GitHub Actions CI, live deployment, screenshots, `README.md`, and raw `prompts/` exports.
