@@ -596,3 +596,28 @@ def test_book_and_add_seats_reject_oversized_counts_with_422(
             headers=_auth_headers(admin_token),
         )
         assert oversized_add.status_code == 422
+
+
+def test_book_tickets_rejects_total_price_paise_32bit_overflow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app, _ = _create_test_app(tmp_path, monkeypatch, "overflow_32bit.db")
+    with TestClient(app) as client:
+        admin_token = _login_admin(client)
+        _, user_token = _register_and_login(client, name="Alice", email="alice@example.com")
+        event = _create_event(
+            client,
+            admin_token,
+            event_code="OVR-32BIT",
+            ticket_price="10000000.00",
+            seats_available=10,
+        )
+
+        resp = client.post(
+            f"/api/events/{event['id']}/book",
+            json={"tickets": 3},
+            headers=_auth_headers(user_token),
+        )
+        assert resp.status_code == 422
+        assert "detail" in resp.json()
+        assert _get_event_seats(client, user_token, event["id"]) == 10
