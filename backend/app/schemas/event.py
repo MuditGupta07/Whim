@@ -6,6 +6,7 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     BeforeValidator,
+    ConfigDict,
     Field,
     StrictInt,
     field_validator,
@@ -14,6 +15,9 @@ from pydantic import (
 from app.core.clock import ensure_utc
 from app.db.models import Event
 from app.db.money import from_minor_units, to_minor_units
+
+MAX_TICKET_PRICE = Decimal("10000000.00")
+MAX_SEATS = 1_000_000
 
 
 def _reject_bool_before(value: Any) -> Any:
@@ -28,6 +32,8 @@ def _validate_rupee_amount(value: Decimal) -> Decimal:
         to_minor_units(value)
     except (TypeError, ValueError) as exc:
         raise ValueError(str(exc)) from exc
+    if value > MAX_TICKET_PRICE:
+        raise ValueError(f"Amount must not exceed {MAX_TICKET_PRICE}")
     return value
 
 
@@ -45,7 +51,7 @@ def _strip_non_empty(value: str, field_label: str) -> str:
     return cleaned
 
 
-class _EventPayloadBase(BaseModel):
+class EventBase(BaseModel):
     """Shared validation contract for creating and updating events."""
 
     event_code: str
@@ -54,7 +60,6 @@ class _EventPayloadBase(BaseModel):
     category: str
     event_time: datetime
     ticket_price: RupeeAmount
-    seats_available: StrictInt = Field(ge=0)
 
     @field_validator("event_code")
     @classmethod
@@ -82,12 +87,16 @@ class _EventPayloadBase(BaseModel):
         return ensure_utc(value)
 
 
-class EventCreate(_EventPayloadBase):
+class EventCreate(EventBase):
     """Payload for creating a new event."""
 
+    seats_available: StrictInt = Field(ge=0, le=MAX_SEATS)
 
-class EventUpdate(_EventPayloadBase):
-    """Payload for updating an existing event."""
+
+class EventUpdate(EventBase):
+    """Payload for updating an existing event (seats_available is managed separately)."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class EventResponse(BaseModel):

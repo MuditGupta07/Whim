@@ -6,17 +6,19 @@ from app.core.clock import ensure_utc
 from app.db.models import Booking
 from app.db.money import from_minor_units
 
+MAX_TICKETS_PER_REQUEST = 1_000_000
+
 
 class BookingCreate(BaseModel):
     """Payload for booking tickets for an event."""
 
-    tickets: StrictInt = Field(ge=1)
+    tickets: StrictInt = Field(ge=1, le=MAX_TICKETS_PER_REQUEST)
 
 
 class AddSeatsRequest(BaseModel):
     """Payload for adding available seats to an event."""
 
-    seats: StrictInt = Field(ge=1)
+    seats: StrictInt = Field(ge=1, le=MAX_TICKETS_PER_REQUEST)
 
 
 class BookingEventSummary(BaseModel):
