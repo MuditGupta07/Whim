@@ -66,16 +66,34 @@ def decode_access_token(
     token: str,
     secret: str,
     algorithm: str = "HS256",
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     """Decode and validate a JWT access token, enforcing required claims."""
     try:
-        payload = jwt.decode(
-            token,
-            secret,
-            algorithms=[algorithm],
-            options={"require": ["exp", "sub"]},
-        )
-    except PyJWTError as exc:
+        if now is None:
+            payload = jwt.decode(
+                token,
+                secret,
+                algorithms=[algorithm],
+                options={"require": ["exp", "sub"]},
+            )
+        else:
+            payload = jwt.decode(
+                token,
+                secret,
+                algorithms=[algorithm],
+                options={
+                    "require": ["exp", "sub"],
+                    "verify_exp": False,
+                    "verify_iat": False,
+                },
+            )
+            current_ts = ensure_utc(now).timestamp()
+            if float(payload["exp"]) <= current_ts:
+                raise ValueError("Token has expired")
+            if "iat" in payload and float(payload["iat"]) > current_ts:
+                raise ValueError("Token is not yet valid")
+    except (PyJWTError, TypeError, ValueError) as exc:
         raise ValueError("Invalid or expired token") from exc
 
     if not payload.get("sub"):

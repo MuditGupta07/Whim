@@ -35,6 +35,7 @@ def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     session: Annotated[Session, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    clock: Annotated[Callable[[], datetime], Depends(get_clock)],
 ) -> User:
     """Validate the Bearer JWT and return the corresponding authenticated User."""
     if (
@@ -49,6 +50,7 @@ def get_current_user(
             credentials.credentials,
             secret=settings.jwt_secret,
             algorithm=settings.jwt_algorithm,
+            now=clock(),
         )
     except ValueError as exc:
         raise UnauthorizedError("Invalid or expired token") from exc
