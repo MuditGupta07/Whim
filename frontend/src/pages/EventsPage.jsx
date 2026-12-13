@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarX2, Sparkles } from "lucide-react";
+import BookingModal from "../components/BookingModal.jsx";
 import CategoryPills from "../components/CategoryPills.jsx";
 import EventCard from "../components/EventCard.jsx";
 import EventSkeleton from "../components/EventSkeleton.jsx";
@@ -142,12 +143,15 @@ export function EventsPage({ onSelectEvent }) {
 
       try {
         const data = await apiRequest(endpoint, { signal });
-        setEvents(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        setEvents(list);
+        return list;
       } catch (err) {
         if (err.name === "AbortError") {
-          return;
+          return null;
         }
         setError(err.message || "Unable to load events. Please try again.");
+        return null;
       } finally {
         if (!silent && !signal?.aborted) {
           setLoading(false);
@@ -201,6 +205,20 @@ export function EventsPage({ onSelectEvent }) {
   function handleBookClick(event) {
     setSelectedEvent(event);
     onSelectEvent?.(event);
+  }
+
+  async function handleBookingMutation(targetEvent) {
+    const latest = await fetchEvents({ silent: true });
+    if (!latest || !targetEvent) {
+      return;
+    }
+
+    const refreshed = latest.find((item) => item.id === targetEvent.id);
+    if (refreshed) {
+      setSelectedEvent((current) =>
+        current && current.id === refreshed.id ? refreshed : current
+      );
+    }
   }
 
   return (
@@ -314,6 +332,15 @@ export function EventsPage({ onSelectEvent }) {
           </div>
         )}
       </section>
+
+      <BookingModal
+        event={selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+        onBooked={() => handleBookingMutation(selectedEvent)}
+        onConflict={(_err, conflictEvent) =>
+          handleBookingMutation(conflictEvent)
+        }
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { AdminRoute, ProtectedRoute } from "./components/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import EventsPage from "./pages/EventsPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import MyBookingsPage from "./pages/MyBookingsPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 
 function AppLayout({ children }) {
@@ -50,10 +51,7 @@ export function App() {
             element={
               <ProtectedRoute>
                 <AppLayout>
-                  <PlaceholderView
-                    title="My Bookings"
-                    subtitle="Your ticket wallet will be built in Slice 3.3."
-                  />
+                  <MyBookingsPage />
                 </AppLayout>
               </ProtectedRoute>
             }
