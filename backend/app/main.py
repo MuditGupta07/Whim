@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.routes_auth import router as auth_router
+from app.api.routes_events import router as events_router
 from app.core.clock import utc_now
 from app.core.config import Settings, load_settings
 from app.core.exceptions import AppError
@@ -75,6 +76,7 @@ def create_app(
         return {"status": "ok"}
 
     fastapi_app.include_router(auth_router)
+    fastapi_app.include_router(events_router)
 
     return fastapi_app
 
